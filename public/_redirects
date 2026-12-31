@@ -5,3 +5,4 @@
 /essays /blog/ 301
 /essays/ /blog/ 301
 /sitemap.xml /sitemap-index.xml 301
+/favicon.svg /favicon-96x96.png 301
