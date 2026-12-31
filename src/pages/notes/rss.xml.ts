@@ -7,7 +7,7 @@ export function GET() {
   return rss({
     title: `${site.fullName} — Notes`,
     description: "Course notes, explanations, and references.",
-    site: site.url,
+    site: new URL("/notes/", site.url),
     items: getPublishedNotes()
       .toSorted((a, b) => b.data.publishedAt!.valueOf() - a.data.publishedAt!.valueOf())
       .map((note) => ({

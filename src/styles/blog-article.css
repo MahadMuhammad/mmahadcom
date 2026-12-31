@@ -292,7 +292,7 @@ html[data-blog-text-size="larger"] .blog-body {
   padding-right: 6rem;
 }
 .blog-body :is(h2, h3, h4) {
-  scroll-margin-top: 7rem;
+  scroll-margin-top: 2rem;
 }
 
 @media (max-width: 67.999rem) {
@@ -330,7 +330,7 @@ html[data-blog-text-size="larger"] .blog-body {
     gap: 1rem;
   }
   .blog-body :is(h2, h3, h4, [id^="user-content-fn"]) {
-    scroll-margin-top: 10rem;
+    scroll-margin-top: 5rem;
   }
 }
 
@@ -372,7 +372,7 @@ html[data-blog-text-size="larger"] .blog-body {
   text-underline-offset: 0.2em;
 }
 .blog-body [id^="user-content-fn"] {
-  scroll-margin-top: 10rem;
+  scroll-margin-top: 5rem;
 }
 .blog-body [id^="user-content-fn"]:target {
   background: var(--accent-wash);

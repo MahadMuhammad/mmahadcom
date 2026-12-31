@@ -29,7 +29,9 @@ const notesIndexPageUrls = new Set([
 ]);
 const sitemapUrls = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]));
 const siteOrigin = "https://www.mmahad.com";
-const notePageUrls = [...sitemapUrls].filter((url) => url.startsWith(`${siteOrigin}/notes/`));
+const publishedNotePageUrls = [...sitemapUrls].filter((url) => url.startsWith(`${siteOrigin}/notes/`) && !notesIndexPageUrls.has(url));
+// Empty collections still have HTML, Markdown and local search entries.
+const notePageUrls = [...notesIndexPageUrls, ...publishedNotePageUrls];
 const expectedNoteMarkdownUrls = notePageUrls.map((url) => `${url.replace(/\/$/, "")}.md`);
 const search = JSON.parse(await readFile(path.join(outputDirectory, "notes/api/search.json"), "utf8"));
 const searchPageUrls = Object.values(search.docs.docs)
@@ -90,14 +92,55 @@ for (const url of [...sitemapUrls].filter(
     }
   }
 }
-const publishedNotePageUrls = [...sitemapUrls].filter((url) => url.startsWith("https://www.mmahad.com/notes/") && !notesIndexPageUrls.has(url));
+const eventTitle = "Your Roadmap to Google Summer of Code";
+const eventHtml = await readFile(path.join(outputDirectory, "volunteering/gsoc-unlocked-comsats-lahore-2026/index.html"), "utf8");
+const eventText = nodeText(parse(eventHtml)).replace(/\s+/g, " ");
+assert.ok(eventText.includes(eventTitle) && eventText.indexOf(eventTitle) < eventText.indexOf("View presentation slides"));
+assert.ok(normalizedFull.includes(eventTitle), "The workshop title must be present in the text export.");
+assert.doesNotMatch(eventText, /registration is open|register now|open for registration|open to everyone/i);
+const projects = parse(await readFile(path.join(outputDirectory, "open-source/index.html"), "utf8"));
+const [pullRequests] = descendants(projects, (node) => node.tagName === "a" && nodeText(node).includes("Browse my pull requests"));
+const target = new URL(pullRequests.attrs.find((attr) => attr.name === "href").value);
+assert.equal(target.origin + target.pathname, "https://github.com/search");
+assert.equal(target.searchParams.get("q"), "is:pr author:MahadMuhammad archived:false");
 const publishedNoteUrls = publishedNotePageUrls.map((url) => `${url.replace(/\/$/, "")}.md`);
 const publishedBlogUrls = [...sitemapUrls].filter((url) => url.startsWith("https://www.mmahad.com/blog/") && url !== "https://www.mmahad.com/blog/");
+const subscribeUrl = "https://mmahad.substack.com/subscribe";
+assert.equal(sitemapUrls.has(`${siteOrigin}/blog/`), publishedBlogUrls.length > 0, "Index the Blog only when posts are published");
+if (!publishedBlogUrls.length) {
+  const blog = await readFile(path.join(outputDirectory, "blog/index.html"), "utf8");
+  assert.ok(blog.includes(`href="${subscribeUrl}"`), "The empty Blog must link to the newsletter");
+}
+for (const url of notesIndexPageUrls) {
+  const pathname = new URL(url).pathname;
+  const html = await readFile(path.join(outputDirectory, pathname, "index.html"), "utf8");
+  const hasNotes = html.includes('class="notes-published-list"');
+  assert.equal(sitemapUrls.has(url), hasNotes, `Only index populated collections: ${url}`);
+  if (pathname === "/notes/") assert.equal(hasNotes, publishedNotePageUrls.length > 0, "Index Notes with the first published note");
+  const markdown = await readFile(path.join(outputDirectory, pathname.replace(/\/$/, ".md")), "utf8");
+  assert.doesNotMatch(markdown, /Use the search|browse a collection above/i);
+  if (!hasNotes) {
+    assert.match(html, /<meta name="robots" content="noindex, follow"/);
+    assert.ok(html.includes(`href="${subscribeUrl}"`), `Missing newsletter link on ${url}`);
+    assert.match(markdown, /No notes are published in this collection yet\./);
+    assert.ok(
+      markdown.includes(`](${subscribeUrl})`) && markdown.includes(`](${siteOrigin}/open-source/)`),
+      `Missing empty collection links on ${url}`
+    );
+    const entries = Object.values(search.docs.docs).filter((entry) => new URL(entry.url, siteOrigin).pathname === pathname);
+    assert.ok(
+      entries.every((entry) => !entry.url.includes("#")),
+      "An empty collection cannot link to missing headings."
+    );
+    assert.ok(entries.some((entry) => entry.content === "No notes are published in this collection yet."));
+  }
+}
 for (const [file, expectedUrls] of [
   ["blog/rss.xml", publishedBlogUrls],
   ["notes/rss.xml", publishedNotePageUrls],
 ]) {
   const feed = await readFile(path.join(outputDirectory, file), "utf8");
+  assert.equal(feed.match(/<link>([^<]+)<\/link>/)?.[1], new URL(".", `${siteOrigin}/${file}`).href, `${file} must link to its collection`);
   const items = [...feed.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((match) => match[1]);
   const links = items.map((item) => item.match(/<link>([^<]+)<\/link>/)?.[1]);
   assert.deepEqual(links.toSorted(), expectedUrls.toSorted(), `${file} must contain every published article and no drafts or index pages`);

@@ -12,14 +12,7 @@ const { id, className } = Astro.props;
   <p class="newsletter-name">{newsletter.name}</p>
   <p class="newsletter-description">{newsletter.description}</p>
   <p class="newsletter-note">Hear about my experiments in my newsletter.</p>
-  <form action={newsletter.subscribeUrl} method="get" aria-describedby={`${id}-handoff`}>
-    <label for={`${id}-email`}>Email address</label>
-    <div class="newsletter-fields">
-      <input id={`${id}-email`} name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required />
-      <button type="submit">Continue on Substack</button>
-    </div>
-  </form>
-  <p class="newsletter-handoff" id={`${id}-handoff`}>Confirm your subscription on <a href={newsletter.subscribeUrl}>Substack</a>.</p>
+  <a class="newsletter-subscribe" href={newsletter.subscribeUrl} referrerpolicy="no-referrer">Subscribe on Substack</a>
 </section>
 
 <style>
@@ -41,53 +34,31 @@ const { id, className } = Astro.props;
     line-height: 1.6;
     margin: 0.75rem 0;
   }
-  .newsletter-note,
-  .newsletter-handoff {
+  .newsletter-note {
     font-size: 0.8125rem;
     line-height: 1.6;
     color: var(--muted);
     margin: 0.75rem 0;
   }
-  form {
-    margin-top: 1.25rem;
-  }
-  label {
-    display: block;
-    margin-bottom: 0.4rem;
-    font-size: 0.875rem;
-  }
-  .newsletter-fields {
+  .newsletter-subscribe {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    align-items: center;
+    justify-content: center;
     max-width: 30rem;
-  }
-  input,
-  button {
     min-height: 44px;
+    margin-top: 1.25rem;
+    padding: 0.6rem 0.85rem;
+    border: 1px solid var(--ink);
     border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--canvas);
     font: inherit;
     font-size: 1rem;
     line-height: 1.4;
+    text-align: center;
+    text-decoration: none;
   }
-  input {
-    flex: 1 1 14rem;
-    min-width: 0;
-    width: 100%;
-    padding: 0.6rem 0.75rem;
-    border: 1px solid var(--faint);
-    background: var(--canvas);
-    color: var(--ink);
-  }
-  button {
-    flex: 1 0 auto;
-    padding: 0.6rem 0.85rem;
-    border: 1px solid var(--ink);
-    background: var(--ink);
-    color: var(--canvas);
-    cursor: pointer;
-  }
-  button:hover {
+  .newsletter-subscribe:hover {
     background: var(--muted);
     border-color: var(--muted);
   }

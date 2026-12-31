@@ -193,18 +193,17 @@ async function loadRoute(page, baseUrl, route) {
 async function checkNewsletter(page, scenario) {
   const section = page.locator(".newsletter-signup");
   if (!(await section.count())) return;
-  const email = section.getByRole("textbox", { name: "Email address", exact: true });
-  await email.scrollIntoViewIfNeeded();
-  assert.ok(await email.isVisible(), "The newsletter email field must be visible.");
-  assert.ok(await email.isEditable(), "The newsletter email field must accept input.");
-  await email.focus();
-  await page.keyboard.press("Tab");
-  assert.ok(await section.getByRole("button", { name: "Continue on Substack", exact: true }).evaluate((button) => document.activeElement === button));
+  const link = section.getByRole("link", { name: "Subscribe on Substack", exact: true });
+  await link.scrollIntoViewIfNeeded();
+  assert.ok(await link.isVisible(), "The subscription link must be visible.");
+  assert.equal(await section.locator("input,form,iframe").count(), 0, "Collect subscriber data only on Substack.");
+  await link.focus();
+  assert.ok(await link.evaluate((element) => document.activeElement === element));
   if (options.screenshots) await saveScreenshot(page, `${scenario} Newsletter ready`, false);
 }
 
 async function checkNewsletterWithoutProvider(browser, baseUrl, route) {
-  // The field and native validation must work with no JS and no provider resources.
+  // The direct link must work without JavaScript or provider resources.
   // Capture the final navigation locally; never submit a real subscription in this test.
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 320, height: 900 } });
   const providerRequests = [];
@@ -223,25 +222,15 @@ async function checkNewsletterWithoutProvider(browser, baseUrl, route) {
     const page = await context.newPage();
     const startUrl = `${baseUrl}${route}`;
     await page.goto(startUrl, { waitUntil: "load" });
+    if (route === "/contact/") {
+      assert.ok(await page.locator('main a[href="mailto:mahad@mmahad.com"]').first().isVisible());
+    }
     const section = page.locator(".newsletter-signup");
-    const email = section.getByRole("textbox", { name: "Email address", exact: true });
-    const button = section.getByRole("button", { name: "Continue on Substack", exact: true });
-    await button.click();
-    assert.ok(await email.evaluate((input) => input.validity.valueMissing), "An empty email must not leave the site.");
-    await email.fill("not-an-email");
-    await button.click();
-    assert.ok(await email.evaluate((input) => input.validity.typeMismatch), "An invalid email must not leave the site.");
-    assert.equal(page.url(), startUrl);
-    assert.deepEqual(providerRequests, [], "Rendering or invalid input must not contact Substack.");
-    const address = "newsletter+check@example.invalid";
-    await email.fill(address);
-    await Promise.all([
-      page.waitForURL((url) => url.origin === "https://mmahad.substack.com" && url.pathname === "/subscribe"),
-      email.press("Enter"),
-    ]);
-    assert.equal(providerRequests.length, 1, "Only the requested signup handoff should contact Substack.");
-    assert.equal(providerRequests[0].method, "GET");
-    assert.deepEqual([...new URL(providerRequests[0].url).searchParams], [["email", address]], "Preserve the email, including plus addressing.");
+    const link = section.getByRole("link", { name: "Subscribe on Substack", exact: true });
+    assert.deepEqual(providerRequests, [], "Rendering must not contact Substack.");
+    const destination = "https://mmahad.substack.com/subscribe";
+    await Promise.all([page.waitForURL(destination), link.press("Enter")]);
+    assert.deepEqual(providerRequests, [{ url: destination, method: "GET" }], "Navigate once, without any query parameters.");
     console.log(`Newsletter without JavaScript or provider resources passed: ${route}`);
   } finally {
     await context.close();
@@ -294,8 +283,48 @@ async function checkLandscapeNavigation(browser, baseUrl) {
     assert.ok(menuBounds.y + menuBounds.height <= 320, "The landscape menu extends below the viewport.");
     assert.ok(contactBounds.y >= menuBounds.y && contactBounds.y + contactBounds.height <= 320, "Contact is outside the visible menu.");
     assert.ok(await menu.evaluate((element) => element.scrollTop > 0), "Keyboard focus did not scroll the landscape menu.");
-    await page.keyboard.press("Escape");
-    assert.equal(await summary.evaluate((element) => document.activeElement === element), true);
+    await page.keyboard.press("Tab");
+    assert.equal(await menu.isVisible(), false, "The menu stayed open when focus left it.");
+    assert.ok(await page.locator("main :focus").count(), "Focus did not continue into the page.");
+
+    await summary.click();
+    await menu.waitFor({ state: "visible" });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForFunction(() => !document.querySelector(".mobile-menu").open);
+    await page.setViewportSize({ width: 780, height: 320 });
+    assert.equal(await menu.isVisible(), false, "The menu reopened when returning to mobile.");
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkFocusClearance(page, scenario) {
+  const focused = await page.locator(":focus").boundingBox();
+  const header = await page.locator(".site-header").boundingBox();
+  const outline = 7;
+  assert.ok(focused.y >= header.y + header.height + outline, `${scenario}: focus overlaps the sticky header.`);
+  assert.ok(focused.y + focused.height + outline <= page.viewportSize().height, `${scenario}: focus extends below the viewport.`);
+}
+
+async function checkLandscapeFocus(browser, baseUrl, route) {
+  const context = await browser.newContext({ viewport: { width: 780, height: 320 }, reducedMotion: "reduce" });
+  try {
+    const page = await preparePage(context);
+    for (const key of ["Shift+Tab", "Tab"]) {
+      await loadRoute(page, baseUrl, route);
+      await page.evaluate(() => document.fonts.ready);
+      const controls = ":is(a[href], button, summary, input, textarea):visible";
+      const steps = await page.locator(controls).count();
+      const expected = await page.locator(`main ${controls}`).count();
+      let visited = 0;
+      for (let step = 0; step < steps; step++) {
+        await page.keyboard.press(key);
+        if (!(await page.locator("main :focus").count())) continue;
+        visited++;
+        await checkFocusClearance(page, `${route} ${key} step ${step + 1}`);
+      }
+      assert.ok(expected > 0 && visited === expected, `${route} ${key} reached ${visited} of ${expected} main controls.`);
+    }
   } finally {
     await context.close();
   }
@@ -1316,6 +1345,37 @@ async function checkNotesTocPopover(browser, baseUrl) {
   }
 }
 
+async function checkLandscapeGallery(browser, baseUrl) {
+  const context = await browser.newContext({ viewport: { width: 568, height: 320 } });
+  const page = await preparePage(context);
+  try {
+    await loadRoute(page, baseUrl, "/volunteering/gsoc-lgu-2025/");
+    const trigger = page.locator("[data-gallery-trigger]").first();
+    const dialog = page.locator("[data-workshop-lightbox]");
+    await trigger.click();
+    const caption = dialog.locator("[data-lightbox-caption]");
+    await caption.evaluate((element) => {
+      element.textContent = (element.textContent + " ").repeat(4);
+    });
+    await dialog.locator("img").evaluate((image) => image.decode());
+    await dialog.evaluate((element) => (element.scrollTop = element.scrollHeight));
+    const text = await caption.boundingBox();
+    assert.ok(text.y >= 0 && text.y + text.height <= 320, "The full caption should be readable at the end of the lightbox.");
+    for (const control of await dialog.getByRole("button", { name: /^(Previous|Next) photo$/ }).all()) {
+      const button = await control.boundingBox();
+      assert.ok(button.y > text.y + text.height && button.y + button.height <= 320, "Gallery controls must fit below the caption.");
+    }
+    await dialog.locator("[data-lightbox-next]").click();
+    assert.match(await dialog.locator("[data-lightbox-count]").innerText(), /^Photo 2 of /);
+    await dialog.locator("[data-lightbox-prev]").click();
+    assert.match(await dialog.locator("[data-lightbox-count]").innerText(), /^Photo 1 of /);
+    await dialog.locator("[data-lightbox-close]").click();
+    await trigger.and(page.locator(":focus")).waitFor();
+  } finally {
+    await context.close();
+  }
+}
+
 async function checkLightboxKeyboard(browser, baseUrl) {
   const context = await browser.newContext({ colorScheme: options.theme, viewport: viewports[0] });
   const page = await preparePage(context);
@@ -1413,9 +1473,10 @@ try {
 
         try {
           await loadRoute(page, baseUrl, route);
-          await checkNewsletter(page, scenario);
           await checkNotesEmptyState(page);
+          // Capture the initial layout before link focus scrolls the sticky header over the page.
           await auditPage(page, scenario, viewport.width === 320, failures);
+          await checkNewsletter(page, scenario);
           await checkSharedHeader(page, viewport);
           await checkBlogFilters(page, baseUrl);
           await checkBlogReading(page, viewport);
@@ -1486,6 +1547,10 @@ try {
     await checkLandscapeNavigation(browser, baseUrl);
     await checkNavigationWithoutJavaScript(browser, baseUrl);
   }
+  for (const route of ["/education/", "/contact/"]) {
+    if (includesRoute(route)) await checkLandscapeFocus(browser, baseUrl, route);
+  }
+  if (includesRoute("/volunteering/gsoc-lgu-2025/")) await checkLandscapeGallery(browser, baseUrl);
   if (includesRoute("/volunteering/hacktoberfest-lahore-2025/")) await checkLightboxKeyboard(browser, baseUrl);
 
   console.log(

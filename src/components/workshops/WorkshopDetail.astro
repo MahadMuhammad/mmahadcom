@@ -32,9 +32,10 @@ const heroSizes =
     <p class="card-meta"><time datetime={rawDate.toISOString().slice(0, 10)}>{formattedDate}</time> · {data.location}</p>
     <p class="lede">{data.description}</p>
     {
-      data.talkIntro && data.talkTitle && (
+      data.talkTitle && (
         <p class="workshop-talk">
-          {data.talkIntro} <strong>“{data.talkTitle}”</strong>.
+          {data.talkIntro && `${data.talkIntro} `}
+          <strong>“{data.talkTitle}”</strong>.
         </p>
       )
     }

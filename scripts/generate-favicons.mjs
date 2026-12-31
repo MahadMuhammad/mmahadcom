@@ -1,7 +1,7 @@
 /**
  * Mahad favicon export tool. Run from a repository with the existing sharp dependency:
  *   node scripts/generate-favicons.mjs
- * Sources: design/favicon/circle.svg (selected badge), mark.json (four-path geometry and standalone variants).
+ * Sources: public/brand/mahad-substack-512.png (portrait), design/favicon/{circle.svg,mark.json} (legacy monograms).
  * No network requests, browser JavaScript, font files, or extra dependencies.
  * Writes only the explicitly listed generated files under public/ and previews/.
  */
@@ -66,10 +66,9 @@ function icoFromPngs(entries) {
 
 const circle = await readFile(path.join(root, "design/favicon/circle.svg"), "utf8");
 const primary = svg(spec.colors.primary);
-const faviconLight = circle;
-const faviconDark = circle;
-const fallback = circle;
-await writeFile(path.join(out, "favicon.svg"), circle);
+// The transparent Substack export is the shared portrait master.
+const portrait = await readFile(path.join(brand, "mahad-substack-512.png"));
+const portraitPng = (size) => sharp(portrait).resize(size, size).png().toBuffer();
 await writeFile(path.join(brand, "mahad-circle.svg"), circle);
 for (const [name, data] of [
   ["mahad-monogram.svg", primary],
@@ -79,23 +78,23 @@ for (const [name, data] of [
 ])
   await writeFile(path.join(brand, name), data);
 await writeFile(path.join(brand, "mahad-monogram-512.png"), await png(primary, 512));
-// The selected black-and-white badge keeps the same contrast in static Substack and ICO exports.
-await writeFile(path.join(brand, "mahad-substack-512.png"), await png(fallback, 512));
-await writeFile(path.join(out, "favicon-96x96.png"), await png(fallback, 96));
+await writeFile(path.join(out, "favicon-96x96.png"), await portraitPng(96));
 const frames = [];
 for (const size of [16, 32, 48]) {
-  const buffer = await png(fallback, size);
+  // Render each tab scale from the portrait master. MKS keeps small details like the glasses distinct.
+  const buffer = await sharp(portrait).resize(size, size, { kernel: sharp.kernel.mks2021 }).png({ compressionLevel: 9 }).toBuffer();
+  await writeFile(path.join(out, `favicon-${size}x${size}.png`), buffer);
   frames.push({ size, buffer });
   await writeFile(path.join(preview, `fallback-${size}.png`), buffer);
-  await writeFile(path.join(preview, `light-${size}.png`), await png(faviconLight, size));
-  await writeFile(path.join(preview, `dark-${size}.png`), await png(faviconDark, size));
+  await writeFile(path.join(preview, `light-${size}.png`), buffer);
+  await writeFile(path.join(preview, `dark-${size}.png`), buffer);
 }
 await writeFile(path.join(out, "favicon.ico"), icoFromPngs(frames));
 // Apple home-screen art is a separate opaque square. Do not use it as the browser favicon.
-const touchMark = await png(circle, 156);
-await sharp({ create: { width: 180, height: 180, channels: 3, background: spec.colors.touchBackground } })
+const touchMark = await portraitPng(156);
+await sharp({ create: { width: 180, height: 180, channels: 3, background: "#EEF1F6" } })
   .composite([{ input: touchMark, left: 12, top: 12 }])
   .removeAlpha()
   .png({ compressionLevel: 9 })
   .toFile(path.join(out, "apple-touch-icon.png"));
-console.log("Generated favicon.svg, 16/32/48 ICO, 96px PNG, 180px touch icon, brand assets and previews.");
+console.log("Generated portrait 16/32/48 ICO, 96px PNG, 180px touch icon, brand assets and previews.");

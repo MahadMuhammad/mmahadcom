@@ -147,10 +147,12 @@ async function assertPublicImagesHaveNoPrivateMetadata() {
 
 async function assertFaviconMetadata() {
   const expected = [
-    { rel: "icon", href: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48" },
-    { rel: "icon", href: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },
-    { rel: "icon", href: "/favicon.svg", type: "image/svg+xml", sizes: "any" },
-    { rel: "apple-touch-icon", href: "/apple-touch-icon.png", type: undefined, sizes: "180x180" },
+    { rel: "icon", href: "/favicon.ico?v=portrait-2", type: "image/x-icon", sizes: "16x16 32x32 48x48" },
+    { rel: "icon", href: "/favicon-96x96.png?v=portrait", type: "image/png", sizes: "96x96" },
+    { rel: "icon", href: "/favicon-48x48.png", type: "image/png", sizes: "48x48" },
+    { rel: "icon", href: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
+    { rel: "icon", href: "/favicon-16x16.png", type: "image/png", sizes: "16x16" },
+    { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=portrait", type: undefined, sizes: "180x180" },
   ];
   for (const outputPath of (await listFiles(outputDirectory)).filter((file) => file.endsWith(".html"))) {
     const document = parse(await readFile(outputPath, "utf8"));
@@ -171,7 +173,7 @@ async function assertFaviconMetadata() {
   }
 }
 
-async function assertIconPng(input, size, transparent, label, edgeAlphaLimit = 16) {
+async function assertIconPng(input, size, transparent, label, portrait = false) {
   const metadata = await sharp(input).metadata();
   assert.equal(metadata.format, "png", `${label} must be PNG.`);
   assert.equal(metadata.width, size, `${label} has the wrong width.`);
@@ -193,8 +195,12 @@ async function assertIconPng(input, size, transparent, label, edgeAlphaLimit = 1
       const alpha = alphaAt(x, y);
       if (alpha > 16) visiblePixels++;
       if (!transparent) assert.equal(alpha, 255, `${label} must be fully opaque.`);
-      else if (x === 0 || y === 0 || x === size - 1 || y === size - 1) {
-        assert.ok(alpha <= edgeAlphaLimit, `${label} clips visible artwork at its canvas edge.`);
+      else if (portrait) {
+        const radius = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2);
+        if (radius < size / 2 - 1) assert.ok(alpha >= 240, `${label} has a gap inside the portrait.`);
+        if (radius > size / 2 + 1) assert.ok(alpha <= 16, `${label} extends beyond the circular crop.`);
+      } else if (x === 0 || y === 0 || x === size - 1 || y === size - 1) {
+        assert.ok(alpha <= 16, `${label} clips visible artwork at its canvas edge.`);
       }
     }
   }
@@ -202,15 +208,16 @@ async function assertIconPng(input, size, transparent, label, edgeAlphaLimit = 1
 }
 
 async function assertFaviconAssets() {
-  const svg = await readFile(path.join(outputDirectory, "favicon.svg"), "utf8");
+  // Keep the original monogram available as separate artwork.
+  const svg = await readFile(path.join(outputDirectory, "brand/mahad-circle.svg"), "utf8");
   const mark = JSON.parse(await readFile(path.join(projectRoot, "design/favicon/mark.json"), "utf8"));
-  assert.ok(Buffer.byteLength(svg) < 2048, "The favicon SVG must remain smaller than 2KB.");
+  assert.ok(Buffer.byteLength(svg) < 2048, "The monogram SVG must remain smaller than 2KB.");
   assert.match(svg, /viewBox="0 0 32 32"/);
   assert.equal((svg.match(/<path\b/g) ?? []).length, 4, "Preserve the four-stroke monogram.");
   assert.doesNotMatch(svg, /<(?:rect|image|script|filter|foreignObject|text|linearGradient|radialGradient)\b|(?:href|url\(|@import|font-)/i);
   const circleSource = await readFile(path.join(projectRoot, "design/favicon/circle.svg"), "utf8");
   assert.equal(svg, circleSource, "Export the selected circle without changing its geometry.");
-  assert.equal(await readFile(path.join(outputDirectory, "brand/mahad-circle.svg"), "utf8"), circleSource);
+
   assert.match(svg, /<circle cx="16" cy="16" r="14\.5" fill="#171717" stroke="#fff" stroke-width="1"\/>/);
   assert.ok(svg.includes('transform="translate(4 3) scale(.75)"'));
   assert.ok(svg.includes('stroke="#fff" stroke-width="4"'));
@@ -222,6 +229,13 @@ async function assertFaviconAssets() {
   assert.equal(svgMetadata.width, 32);
   assert.equal(svgMetadata.height, 32);
 
+  const portrait = await readFile(path.join(outputDirectory, "brand/mahad-substack-512.png"));
+  async function assertPortrait(input, size, name) {
+    const kernel = size <= 48 ? sharp.kernel.mks2021 : sharp.kernel.lanczos3;
+    const expected = await sharp(portrait).resize(size, size, { kernel }).raw().toBuffer();
+    const actual = await sharp(input).raw().toBuffer();
+    assert.ok(actual.equals(expected), `${name} must match the Substack portrait.`);
+  }
   const ico = await readFile(path.join(outputDirectory, "favicon.ico"));
   assert.ok(ico.length >= 54, "The favicon ICO directory is truncated.");
   assert.equal(ico.readUInt16LE(0), 0);
@@ -235,8 +249,11 @@ async function assertFaviconAssets() {
     const length = ico.readUInt32LE(entry + 8);
     const offset = ico.readUInt32LE(entry + 12);
     assert.ok(offset >= 54 && length > 0 && offset + length <= ico.length, `Invalid ${size}px ICO frame bounds.`);
-    // At 16px the circle has half a pixel of clearance; antialiasing may cover half an edge pixel.
-    await assertIconPng(ico.subarray(offset, offset + length), size, true, `favicon.ico ${size}px frame`, size === 16 ? 128 : 16);
+    const frame = ico.subarray(offset, offset + length);
+    await assertIconPng(frame, size, true, `favicon.ico ${size}px frame`, true);
+    await assertPortrait(frame, size, "favicon.ico");
+    const file = `favicon-${size}x${size}.png`;
+    assert.ok(frame.equals(await readFile(path.join(outputDirectory, file))), `${file} must match its ICO frame.`);
   }
   for (const [name, size, transparent] of [
     ["favicon-96x96.png", 96, true],
@@ -244,7 +261,9 @@ async function assertFaviconAssets() {
     ["brand/mahad-monogram-512.png", 512, true],
     ["brand/mahad-substack-512.png", 512, true],
   ]) {
-    await assertIconPng(path.join(outputDirectory, name), size, transparent, name);
+    const input = path.join(outputDirectory, name);
+    await assertIconPng(input, size, transparent, name, name === "favicon-96x96.png" || name === "brand/mahad-substack-512.png");
+    if (name === "favicon-96x96.png") await assertPortrait(input, size, name);
   }
 }
 
@@ -282,7 +301,7 @@ for (const [relativePath, expected] of [
   await assertOpenGraphMetadata(relativePath, expected);
 }
 
-// The email field must ship in HTML, without depending on a provider frame or scripts.
+// Keep reader email addresses out of URLs. Only Substack collects newsletter signups.
 const signupPages = new Set(["index.html", "contact/index.html"]);
 const expectedFrameSources = new Set();
 for (const file of (await listFiles(outputDirectory)).filter((file) => file.endsWith(".html"))) {
@@ -302,34 +321,28 @@ for (const file of (await listFiles(outputDirectory)).filter((file) => file.ends
     assert.ok(frame.title, `${relativePath}: embedded slides need an accessible title.`);
     expectedFrameSources.add(`${frameUrl.origin}${frameUrl.pathname}`);
   }
-  const forms = elements.filter((element) => element.tag === "form" && element.action?.includes("substack.com"));
-  assert.equal(forms.length, signupPages.has(relativePath) ? 1 : 0, `${relativePath}: unexpected newsletter placement.`);
+  const widgets = elements.filter((element) => element.class?.split(/\s+/).includes("newsletter-subscribe"));
+  assert.equal(widgets.length, signupPages.has(relativePath) ? 1 : 0, `${relativePath}: unexpected newsletter placement.`);
+  for (const link of widgets) {
+    assert.equal(link.tag, "a");
+    assert.equal(link.href, "https://mmahad.substack.com/subscribe");
+  }
   assert.ok(
-    !elements.some((element) => element.tag === "iframe" && element.src?.includes("substack.com")),
-    `${relativePath}: signup must not depend on an iframe.`
+    !elements.some((element) => element.action?.includes("substack.com") || element.src?.includes("substack.com")),
+    `${relativePath}: use a direct link to Substack.`
   );
-  for (const form of forms) {
-    assert.equal(form.action, "https://mmahad.substack.com/subscribe");
-    assert.equal(form.method, "get");
-    const email = elements.find((element) => element.tag === "input" && element.name === "email");
-    assert.equal(email?.type, "email");
-    assert.equal(email.required, "");
-    assert.equal(email.autocomplete, "email");
+  if (relativePath === "contact/index.html") {
     assert.ok(
-      elements.some((element) => element.tag === "label" && element.for === email.id),
-      `${relativePath}: email needs a visible label.`
+      elements.some((element) => element.href === "mailto:mahad@mmahad.com"),
+      "Retain the direct email link."
     );
-    assert.ok(
-      elements.some((element) => element.id === form["aria-describedby"]),
-      `${relativePath}: describe the Substack confirmation step.`
-    );
-    assert.ok(html.includes('href="https://mmahad.substack.com/subscribe"'), `${relativePath}: retain a direct Substack link.`);
+    assert.ok(!elements.some((element) => element.tag === "form"), "Contact uses a direct email link only.");
   }
 }
 const generatedHeaders = await readFile(path.join(outputDirectory, "_headers"), "utf8");
 const expectedFramePolicy = `frame-src ${expectedFrameSources.size > 0 ? [...expectedFrameSources].toSorted().join(" ") : "'none'"};`;
 assert.ok(generatedHeaders.includes(expectedFramePolicy), "Only the published presentations used by the site may be embedded.");
-assert.ok(generatedHeaders.includes("form-action 'self' https://mmahad.substack.com;"), "Only the selected publication may receive the signup form.");
+assert.ok(generatedHeaders.includes("form-action 'self';"), "Only local form submissions are allowed.");
 assert.ok(generatedHeaders.includes("connect-src 'self';"), "Signup must not require client-side API access.");
 
 await assertFaviconMetadata();

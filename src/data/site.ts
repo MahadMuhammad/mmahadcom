@@ -21,7 +21,7 @@ export const site = {
   sourceRepositoryPublic: sourceRepository.public,
   sourceRepositoryBranch: sourceRepository.branch,
   description: "Open-source enthusiast, scientist, engineer, teacher (in that order).",
-  favicon: "/favicon.svg",
+  favicon: "/favicon-96x96.png?v=portrait",
   socialImage: {
     src: "/images/mahad-southeast-asia.jpg",
     alt: "Muhammad Mahad beside monkeys during a trip to Southeast Asia",

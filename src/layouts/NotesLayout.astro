@@ -11,9 +11,10 @@ interface Props {
   canonicalPath: string;
   markdownPath: string;
   pageType: "index" | "note";
+  emptyCollection: boolean;
 }
 
-const { title, description, canonicalPath, markdownPath, pageType } = Astro.props;
+const { title, description, canonicalPath, markdownPath, pageType, emptyCollection } = Astro.props;
 const canonical = new URL(canonicalPath, Astro.site ?? Astro.url.origin);
 const markdown = new URL(markdownPath, Astro.site ?? Astro.url.origin);
 ---
@@ -31,6 +32,7 @@ const markdown = new URL(markdownPath, Astro.site ?? Astro.url.origin);
       markdown={markdown}
       llms={new URL("/notes/llms.txt", site.url)}
       type={pageType === "note" ? "article" : "website"}
+      robots={emptyCollection ? "noindex, follow" : undefined}
       image={new URL(site.socialImage.src, site.url)}
       imageAlt={site.socialImage.alt}
       imageWidth={site.socialImage.width}

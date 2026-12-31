@@ -1,0 +1,12 @@
+---
+import { newsletter } from "../../data/site";
+import { emptyNotes } from "../../lib/notes-source";
+---
+
+<section aria-label="Notes in this collection">
+  <p>{emptyNotes.message}</p>
+  <p>
+    <a href="/open-source/">Explore my open-source work</a> or <a href={newsletter.subscribeUrl}>subscribe to {newsletter.name}</a>, my newsletter on
+    Substack.
+  </p>
+</section>

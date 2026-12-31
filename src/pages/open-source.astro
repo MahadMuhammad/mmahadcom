@@ -3,6 +3,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import BilingualText from "../components/BilingualText.astro";
 import ExternalLink from "../components/ExternalLink.astro";
 import PageHero from "../components/PageHero.astro";
+import ResponsiveImage from "../components/ResponsiveImage.astro";
 import { githubContributionsUrl, majorContributions, openSourceProjects, pageDescriptions } from "../data/site";
 ---
 
@@ -21,7 +22,7 @@ import { githubContributionsUrl, majorContributions, openSourceProjects, pageDes
         openSourceProjects.map((project, index) => (
           <article class="surface-card project-card">
             <header class="project-card__header">
-              <img class="project-logo" src={project.image} alt={project.imageAlt} width="1000" height="500" loading="lazy" />
+              <ResponsiveImage class="project-logo" src={project.image} alt={project.imageAlt} widths={[64, 128, 192]} sizes="4rem" loading="lazy" />
               <div class="project-card__heading">
                 <h3>
                   <ExternalLink href={project.href}>{project.displayTitle}</ExternalLink>
@@ -86,11 +87,9 @@ import { githubContributionsUrl, majorContributions, openSourceProjects, pageDes
         </ul>
       </article>
       <article class="surface-card">
-        <h3>All Contributions</h3>
+        <h3>GitHub Pull Requests</h3>
         <p class="project-card__body">
-          All of my open-source contributions on GitHub can be found in <ExternalLink href={githubContributionsUrl}
-            >my GitHub contribution history</ExternalLink
-          >.
+          <ExternalLink href={githubContributionsUrl}>Browse my pull requests</ExternalLink> in repositories that haven’t been archived.
         </p>
       </article>
     </div>

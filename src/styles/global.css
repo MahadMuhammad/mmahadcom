@@ -159,7 +159,6 @@ h3 {
 
 .site-main {
   width: min(100% - 2.5rem, 58rem);
-  scroll-margin-top: 5rem;
   min-height: calc(100vh - 11rem);
   margin-inline: auto;
   padding-block: clamp(2.8rem, 5vw, 4rem) clamp(4rem, 7vw, 5.5rem);
@@ -216,12 +215,14 @@ h3 {
   font-weight: 400;
 }
 
-:is(.page--open-source, .page--teaching, .page--volunteering, .page--education, .page--contact) .site-main a:not(.link-pill) {
+:is(.page--open-source, .page--teaching, .page--volunteering, .page--education, .page--contact) .site-main a:not(.link-pill, .newsletter-subscribe) {
   color: var(--link);
   text-decoration-color: color-mix(in srgb, var(--link) 64%, transparent);
 }
 
-:is(.page--open-source, .page--teaching, .page--volunteering, .page--education, .page--contact) .site-main a:not(.link-pill):hover {
+:is(.page--open-source, .page--teaching, .page--volunteering, .page--education, .page--contact)
+  .site-main
+  a:not(.link-pill, .newsletter-subscribe):hover {
   color: var(--link-hover);
   text-decoration-color: currentcolor;
 }

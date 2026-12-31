@@ -6,7 +6,7 @@ export async function GET() {
   return rss({
     title: `${site.fullName} — Blog`,
     description: "Tutorials, experiments, and observations.",
-    site: site.url,
+    site: new URL("/blog/", site.url),
     items: (await getPublishedBlog()).map((post) => ({
       title: post.data.title,
       description: post.data.description,

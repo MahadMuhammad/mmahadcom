@@ -58,7 +58,7 @@ try {
       Array.from({ length: 24 }, (_, index) => `## Section ${index + 1}\n\nA reference paragraph for section ${index + 1}.\n\n`).join("")
   );
   const images = join(fixtureRoot, "public/images/__blog-qa");
-  await mkdir(images);
+  await mkdir(images, { recursive: true });
   for (const [name, color] of [
     ["before", "#486b80"],
     ["after", "#80503c"],
@@ -89,7 +89,7 @@ try {
   for (const theme of themes)
     run("scripts/check-accessibility.mjs", [
       "--routes",
-      "/,/blog/,/blog/qa-blog-reader/,/blog/qa-blog-tagless/,/notes/,/notes/courses/,/notes/topics/,/notes/tags/,/notes/qa-authoring/,/notes/qa-notes-toc/,/notes/qa-grouped/",
+      "/,/contact/,/blog/,/blog/qa-blog-reader/,/blog/qa-blog-tagless/,/notes/,/notes/courses/,/notes/topics/,/notes/tags/,/notes/qa-authoring/,/notes/qa-notes-toc/,/notes/qa-grouped/",
       "--theme",
       theme,
       ...(options.screenshots ? ["--screenshots"] : []),
