@@ -58,7 +58,7 @@ try {
       Array.from({ length: 24 }, (_, index) => `## Section ${index + 1}\n\nA reference paragraph for section ${index + 1}.\n\n`).join("")
   );
   const images = join(fixtureRoot, "public/images/__blog-qa");
-  await mkdir(images);
+  await mkdir(images, { recursive: true });
   for (const [name, color] of [
     ["before", "#486b80"],
     ["after", "#80503c"],
