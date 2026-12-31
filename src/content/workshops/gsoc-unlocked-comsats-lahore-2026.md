@@ -7,7 +7,6 @@ location: Online via Google Meet
 organizer: GDG on Campus COMSATS University Islamabad, Lahore Campus
 time: 8:00 PM – 9:30 PM PKT
 format: Online
-registration: Open to everyone
 talkTitle: Your Roadmap to Google Summer of Code
 slidesEmbedUrl: https://docs.google.com/presentation/d/e/2PACX-1vRXAWNzE8l5CR9-8CSoVq5D9-Pqs4fIdMk8BRyRKTYZYeZTa4RQOa-Er47ZJd5itp-BrZkOJxcyONAw/pubembed?start=false&loop=false&delayms=3000
 hero:
@@ -26,10 +25,10 @@ links:
     url: https://gdg.community.dev/gdg-on-campus-comsats-university-islamabad-lahore-campus-lahore-pakistan/
 sections:
   - paragraphs:
-      - GSoC Unlocked! is an online session hosted by GDG on Campus COMSATS University Islamabad, Lahore Campus, for students and new open-source contributors preparing for Google Summer of Code. The session includes a live Q&A and is open to everyone, with no prior GSoC experience required.
+      - GDG on Campus COMSATS University Islamabad, Lahore Campus hosted this online session for students and new open-source contributors preparing for Google Summer of Code. The session included a live Q&A.
   - heading: My Talk
     paragraphs:
-      - "In this session, I share practical lessons from my open-source journey: finding a project that matches your interests, making your first contribution, communicating with maintainers, and preparing a clear, realistic GSoC proposal. I draw on my experience contributing to GCC Rust through GSoC in 2023 and 2024."
+      - "I drew on my experience contributing to GCC Rust in 2023 and 2024 to explain how to find a project, make a first contribution, talk to maintainers, and write a realistic GSoC proposal."
     items:
       - Understanding how Google Summer of Code works and how to prepare for an application cycle
       - Choosing organizations and projects that match your interests and skills

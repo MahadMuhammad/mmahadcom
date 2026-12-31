@@ -90,6 +90,17 @@ for (const url of [...sitemapUrls].filter(
     }
   }
 }
+const eventTitle = "Your Roadmap to Google Summer of Code";
+const eventHtml = await readFile(path.join(outputDirectory, "volunteering/gsoc-unlocked-comsats-lahore-2026/index.html"), "utf8");
+const eventText = nodeText(parse(eventHtml)).replace(/\s+/g, " ");
+assert.ok(eventText.includes(eventTitle) && eventText.indexOf(eventTitle) < eventText.indexOf("View presentation slides"));
+assert.ok(normalizedFull.includes(eventTitle), "The workshop title must be present in the text export.");
+assert.doesNotMatch(eventText, /registration is open|register now|open for registration|open to everyone/i);
+const projects = parse(await readFile(path.join(outputDirectory, "open-source/index.html"), "utf8"));
+const [pullRequests] = descendants(projects, (node) => node.tagName === "a" && nodeText(node).includes("Browse my pull requests"));
+const target = new URL(pullRequests.attrs.find((attr) => attr.name === "href").value);
+assert.equal(target.origin + target.pathname, "https://github.com/search");
+assert.equal(target.searchParams.get("q"), "is:pr author:MahadMuhammad archived:false");
 const publishedNotePageUrls = [...sitemapUrls].filter((url) => url.startsWith("https://www.mmahad.com/notes/") && !notesIndexPageUrls.has(url));
 const publishedNoteUrls = publishedNotePageUrls.map((url) => `${url.replace(/\/$/, "")}.md`);
 const publishedBlogUrls = [...sitemapUrls].filter((url) => url.startsWith("https://www.mmahad.com/blog/") && url !== "https://www.mmahad.com/blog/");

@@ -165,6 +165,7 @@ export async function getSiteLLMsFullText(): Promise<string> {
         "",
         workshop.data.description,
         "",
+        ...(workshop.data.talkTitle && !workshop.data.talkIntro ? [workshop.data.talkTitle, ""] : []),
         `Canonical: ${absoluteUrl(`/volunteering/${workshop.data.slug}/`)}`,
         "",
         ...workshop.data.sections.flatMap((section) => [
