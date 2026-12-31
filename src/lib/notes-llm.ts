@@ -1,12 +1,10 @@
 import type { CollectionEntry } from "astro:content";
 import { llms } from "fumadocs-core/source";
-import { site } from "../data/site";
+import { newsletter, site } from "../data/site";
 import { createBlogMarkdown } from "./blog-markdown.mjs";
-import { notesSource } from "./notes-source";
+import { emptyNotes, getCollectionNotes, notesSource, type NotesPage } from "./notes-source";
 import { getContentSourceUrl } from "./source-links";
 import { withTrailingSlash } from "./url-paths";
-
-export type NotesPage = ReturnType<typeof notesSource.getPages>[number];
 
 export const llmTextHeaders = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -28,6 +26,16 @@ export function getNoteSourceUrl(entry: CollectionEntry<"notes">): string | unde
 
 export function getNoteMarkdown(page: NotesPage): string {
   const canonicalUrl = new URL(withTrailingSlash(page.url), site.url).href;
+  const matchingNotes = page.data.pageType === "index" ? getCollectionNotes(page, getPublishedNotes()) : undefined;
+  if (matchingNotes?.length === 0) {
+    return [
+      `# ${page.data.title}`,
+      `> ${emptyNotes.description}`,
+      `Canonical: ${canonicalUrl}`,
+      emptyNotes.message,
+      `[Explore my open-source work](${new URL("/open-source/", site.url)}) or [subscribe to ${newsletter.name}](${newsletter.subscribeUrl}), my newsletter on Substack.\n`,
+    ].join("\n\n");
+  }
   let markdown: string;
   try {
     markdown = createBlogMarkdown({
@@ -43,16 +51,9 @@ export function getNoteMarkdown(page: NotesPage): string {
   } catch (error) {
     throw new Error(`Cannot export Notes source ${page.data._raw.id}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
-  if (page.data.pageType !== "index") return markdown;
-
-  const matchingNotes = getPublishedNotes().filter((note) => {
-    if (page.data.indexType === "courses") return note.data.kind === "course" || Boolean(note.data.course);
-    if (page.data.indexType === "topics") return note.data.kind === "topic" || Boolean(note.data.topic);
-    if (page.data.indexType === "tags") return note.data.tags.length > 0;
-    return true;
-  });
+  if (!matchingNotes) return markdown;
   const links = matchingNotes.map((note) => `- [${note.data.title}](${new URL(getNoteMarkdownPath(note.url), site.url)}): ${note.data.description}`);
-  return `${markdown.trim()}\n\n## Notes in this collection\n\n${links.length ? links.join("\n") : "No notes are published in this collection yet."}\n`;
+  return `${markdown.trim()}\n\n## Notes in this collection\n\n${links.join("\n")}\n`;
 }
 
 export function getNotesIndexPages(): NotesPage[] {

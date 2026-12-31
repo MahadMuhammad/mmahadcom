@@ -6,12 +6,13 @@ import { Step, Steps } from "fumadocs-ui/components/steps";
 import NotesTabs from "../../components/notes/NotesTabs.astro";
 import NotesCode from "../../components/notes/NotesCode.astro";
 import { NotesDocs } from "../../components/notes/NotesDocs";
+import NotesEmptyCollection from "../../components/notes/NotesEmptyCollection.astro";
 import NotesEmptyTheme from "../../components/notes/NotesEmptyTheme.astro";
 import { site } from "../../data/site";
 import NotesLayout from "../../layouts/NotesLayout.astro";
 import { getNoteMarkdown, getNoteMarkdownPath, getNoteSourceUrl } from "../../lib/notes-llm";
 import { toNotesAnchorId } from "../../lib/notes-slug";
-import { notesSource } from "../../lib/notes-source";
+import { emptyNotes, getCollectionNotes, notesSource } from "../../lib/notes-source";
 import { withTrailingSlash, withTrailingSlashPageTree } from "../../lib/url-paths";
 
 interface Props {
@@ -46,12 +47,10 @@ const markdownUrl = getNoteMarkdownPath(notesPage.url);
 const markdownContent = getNoteMarkdown(notesPage);
 const githubUrl = getNoteSourceUrl(page);
 const publishedNotes = notesSource.getPages().filter((note) => note.data.pageType === "note");
-const matchingNotes = publishedNotes.filter((note) => {
-  if (page.data.indexType === "courses") return note.data.kind === "course" || Boolean(note.data.course);
-  if (page.data.indexType === "topics") return note.data.kind === "topic" || Boolean(note.data.topic);
-  if (page.data.indexType === "tags") return note.data.tags.length > 0;
-  return true;
-});
+const collections = notesSource
+  .getPages()
+  .filter((note) => note.data.pageType === "index" && note.data.indexType !== "all" && getCollectionNotes(note, publishedNotes).length > 0);
+const matchingNotes = page.data.pageType === "index" ? getCollectionNotes(notesPage, publishedNotes) : [];
 const noteGroups = new Map<string, typeof matchingNotes>();
 for (const note of matchingNotes) {
   const labels =
@@ -76,7 +75,7 @@ const docsProps = {
   pathname: Astro.url.pathname,
   params: Astro.params,
   title: page.data.title,
-  description: emptyCollection ? "Explanations and reference notes will live here as I publish them." : page.data.description,
+  description: emptyCollection ? emptyNotes.description : page.data.description,
   toc: emptyCollection ? [] : toc,
   markdownUrl,
   markdownContent,
@@ -89,77 +88,63 @@ const docsProps = {
 
 <NotesLayout
   title={`${page.data.title} | ${site.fullName}`}
-  description={page.data.description}
+  description={docsProps.description}
   canonicalPath={canonicalPath}
   markdownPath={markdownUrl}
   pageType={page.data.pageType}
+  emptyCollection={emptyCollection}
 >
   {
     docsProps.hasPublishedNotes ? (
       <NotesDocs {...docsProps} client:load>
-        {page.data.indexType === "all" && publishedNotes.length > 0 && (
+        {page.data.indexType === "all" && collections.length > 0 && (
           <nav class="notes-collection-links" aria-label="Note collections">
-            <a href="/notes/courses/">
-              <>
+            {collections.some((collection) => collection.data.indexType === "courses") && (
+              <a href="/notes/courses/">
                 <strong>Courses</strong>
                 <span>Follow a subject from the beginning.</span>
-              </>
-            </a>
-            <a href="/notes/topics/">
-              <>
+              </a>
+            )}
+            {collections.some((collection) => collection.data.indexType === "topics") && (
+              <a href="/notes/topics/">
                 <strong>Topics</strong>
                 <span>Find an explanation by subject.</span>
-              </>
-            </a>
-            <a href="/notes/tags/">
-              <>
+              </a>
+            )}
+            {collections.some((collection) => collection.data.indexType === "tags") && (
+              <a href="/notes/tags/">
                 <strong>Tags</strong>
                 <span>Connect ideas across subjects.</span>
-              </>
-            </a>
+              </a>
+            )}
           </nav>
         )}
         {!emptyCollection && <Content components={{ ...defaultMdxComponents, Step, Steps, Tabs: NotesTabs, pre: NotesCode }} />}
-        {page.data.pageType === "index" && (
+        {emptyCollection && <NotesEmptyCollection />}
+        {matchingNotes.length > 0 && (
           <section aria-label="Notes in this collection">
-            {matchingNotes.length === 0 ? (
-              <div>
-                <p>No notes are published in this collection yet.</p>
-                <p>
-                  <a href="/open-source/">Explore my open-source work</a> in the meantime.
-                </p>
-              </div>
-            ) : (
-              [...noteGroups]
-                .sort(([a], [b]) => a.localeCompare(b))
-                .map(([label, notes]) => (
-                  <section aria-label={label}>
-                    <h2 id={toNotesAnchorId(label)}>{label}</h2>
-                    <ul class="notes-published-list">
-                      {notes.map((note) => (
-                        <li>
-                          <a href={withTrailingSlash(note.url)}>{note.data.title}</a>
-                          <p>{note.data.description}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))
-            )}
+            {[...noteGroups]
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([label, notes]) => (
+                <section aria-label={label}>
+                  <h2 id={toNotesAnchorId(label)}>{label}</h2>
+                  <ul class="notes-published-list">
+                    {notes.map((note) => (
+                      <li>
+                        <a href={withTrailingSlash(note.url)}>{note.data.title}</a>
+                        <p>{note.data.description}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
           </section>
         )}
       </NotesDocs>
     ) : (
       <>
         <NotesDocs {...docsProps}>
-          <section aria-label="Notes in this collection">
-            <div>
-              <p>No notes are published in this collection yet.</p>
-              <p>
-                <a href="/open-source/">Explore my open-source work</a> in the meantime.
-              </p>
-            </div>
-          </section>
+          <NotesEmptyCollection />
         </NotesDocs>
         <NotesEmptyTheme />
       </>
