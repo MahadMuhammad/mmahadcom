@@ -1,3 +1,8 @@
+/* Keep focused controls and their outlines clear of the sticky header. */
+html {
+  scroll-padding-block: 5rem 0.5rem;
+}
+
 .site-header {
   position: sticky;
   z-index: 10;

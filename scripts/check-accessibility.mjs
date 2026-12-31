@@ -283,8 +283,48 @@ async function checkLandscapeNavigation(browser, baseUrl) {
     assert.ok(menuBounds.y + menuBounds.height <= 320, "The landscape menu extends below the viewport.");
     assert.ok(contactBounds.y >= menuBounds.y && contactBounds.y + contactBounds.height <= 320, "Contact is outside the visible menu.");
     assert.ok(await menu.evaluate((element) => element.scrollTop > 0), "Keyboard focus did not scroll the landscape menu.");
-    await page.keyboard.press("Escape");
-    assert.equal(await summary.evaluate((element) => document.activeElement === element), true);
+    await page.keyboard.press("Tab");
+    assert.equal(await menu.isVisible(), false, "The menu stayed open when focus left it.");
+    assert.ok(await page.locator("main :focus").count(), "Focus did not continue into the page.");
+
+    await summary.click();
+    await menu.waitFor({ state: "visible" });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForFunction(() => !document.querySelector(".mobile-menu").open);
+    await page.setViewportSize({ width: 780, height: 320 });
+    assert.equal(await menu.isVisible(), false, "The menu reopened when returning to mobile.");
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkFocusClearance(page, scenario) {
+  const focused = await page.locator(":focus").boundingBox();
+  const header = await page.locator(".site-header").boundingBox();
+  const outline = 7;
+  assert.ok(focused.y >= header.y + header.height + outline, `${scenario}: focus overlaps the sticky header.`);
+  assert.ok(focused.y + focused.height + outline <= page.viewportSize().height, `${scenario}: focus extends below the viewport.`);
+}
+
+async function checkLandscapeFocus(browser, baseUrl, route) {
+  const context = await browser.newContext({ viewport: { width: 780, height: 320 }, reducedMotion: "reduce" });
+  try {
+    const page = await preparePage(context);
+    for (const key of ["Shift+Tab", "Tab"]) {
+      await loadRoute(page, baseUrl, route);
+      await page.evaluate(() => document.fonts.ready);
+      const controls = ":is(a[href], button, summary, input, textarea):visible";
+      const steps = await page.locator(controls).count();
+      const expected = await page.locator(`main ${controls}`).count();
+      let visited = 0;
+      for (let step = 0; step < steps; step++) {
+        await page.keyboard.press(key);
+        if (!(await page.locator("main :focus").count())) continue;
+        visited++;
+        await checkFocusClearance(page, `${route} ${key} step ${step + 1}`);
+      }
+      assert.ok(expected > 0 && visited === expected, `${route} ${key} reached ${visited} of ${expected} main controls.`);
+    }
   } finally {
     await context.close();
   }
@@ -1305,6 +1345,37 @@ async function checkNotesTocPopover(browser, baseUrl) {
   }
 }
 
+async function checkLandscapeGallery(browser, baseUrl) {
+  const context = await browser.newContext({ viewport: { width: 568, height: 320 } });
+  const page = await preparePage(context);
+  try {
+    await loadRoute(page, baseUrl, "/volunteering/gsoc-lgu-2025/");
+    const trigger = page.locator("[data-gallery-trigger]").first();
+    const dialog = page.locator("[data-workshop-lightbox]");
+    await trigger.click();
+    const caption = dialog.locator("[data-lightbox-caption]");
+    await caption.evaluate((element) => {
+      element.textContent = (element.textContent + " ").repeat(4);
+    });
+    await dialog.locator("img").evaluate((image) => image.decode());
+    await dialog.evaluate((element) => (element.scrollTop = element.scrollHeight));
+    const text = await caption.boundingBox();
+    assert.ok(text.y >= 0 && text.y + text.height <= 320, "The full caption should be readable at the end of the lightbox.");
+    for (const control of await dialog.getByRole("button", { name: /^(Previous|Next) photo$/ }).all()) {
+      const button = await control.boundingBox();
+      assert.ok(button.y > text.y + text.height && button.y + button.height <= 320, "Gallery controls must fit below the caption.");
+    }
+    await dialog.locator("[data-lightbox-next]").click();
+    assert.match(await dialog.locator("[data-lightbox-count]").innerText(), /^Photo 2 of /);
+    await dialog.locator("[data-lightbox-prev]").click();
+    assert.match(await dialog.locator("[data-lightbox-count]").innerText(), /^Photo 1 of /);
+    await dialog.locator("[data-lightbox-close]").click();
+    await trigger.and(page.locator(":focus")).waitFor();
+  } finally {
+    await context.close();
+  }
+}
+
 async function checkLightboxKeyboard(browser, baseUrl) {
   const context = await browser.newContext({ colorScheme: options.theme, viewport: viewports[0] });
   const page = await preparePage(context);
@@ -1476,6 +1547,10 @@ try {
     await checkLandscapeNavigation(browser, baseUrl);
     await checkNavigationWithoutJavaScript(browser, baseUrl);
   }
+  for (const route of ["/education/", "/contact/"]) {
+    if (includesRoute(route)) await checkLandscapeFocus(browser, baseUrl, route);
+  }
+  if (includesRoute("/volunteering/gsoc-lgu-2025/")) await checkLandscapeGallery(browser, baseUrl);
   if (includesRoute("/volunteering/hacktoberfest-lahore-2025/")) await checkLightboxKeyboard(browser, baseUrl);
 
   console.log(

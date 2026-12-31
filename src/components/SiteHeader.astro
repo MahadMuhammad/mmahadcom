@@ -70,10 +70,15 @@ const isCurrent = (href: string) => (href === "/" ? pathname === "/" : pathname 
         },
         { signal }
       );
-      document.addEventListener(
-        "click",
-        (event) => {
-          if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+      const closeOutside = (event: Event) => {
+        if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+      };
+      document.addEventListener("click", closeOutside, { signal });
+      document.addEventListener("focusin", closeOutside, { signal });
+      window.matchMedia("(max-width: 980px)").addEventListener(
+        "change",
+        ({ matches }) => {
+          if (!matches && menu) menu.open = false;
         },
         { signal }
       );

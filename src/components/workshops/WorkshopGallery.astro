@@ -426,7 +426,9 @@ const lightboxSizes = "(max-width: 38rem) calc(100vw - 1.6rem), (max-width: 80re
       margin-top: 3rem;
     }
 
-    .lightbox {
+    .lightbox[open] {
+      display: flex;
+      flex-direction: column;
       width: 100vw;
       min-height: 100dvh;
       max-height: 100dvh;
@@ -434,28 +436,28 @@ const lightboxSizes = "(max-width: 38rem) calc(100vw - 1.6rem), (max-width: 80re
     }
 
     .lightbox-stage {
-      grid-template-columns: 1fr;
-      padding: 0.8rem;
+      flex: 1 0 auto;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr auto;
+      padding: 0.8rem 0.8rem 1.2rem;
     }
 
     .lightbox-stage figure {
+      grid-column: 1 / -1;
       grid-row: 1;
+      align-self: start;
     }
 
-    .lightbox-nav {
-      position: fixed;
-      bottom: 1.2rem;
-      z-index: 3;
-      background: var(--surface-strong) !important;
-      color: var(--ink);
+    .lightbox .lightbox-nav {
+      background: var(--surface-strong);
     }
 
     [data-lightbox-prev] {
-      left: 1rem;
+      justify-self: start;
     }
 
     [data-lightbox-next] {
-      right: 1rem;
+      justify-self: end;
     }
   }
 

@@ -1,7 +1,6 @@
 /* Blog archive and shared page layout. Article mechanics load on article routes. */
 .blog-page {
   width: min(100% - 3rem, 70rem);
-  scroll-margin-top: 5rem;
   margin: 4rem auto;
   min-width: 0;
 }

@@ -116,7 +116,7 @@
 }
 .home-work .home-section-heading h2 {
   font-size: 2rem;
-  scroll-margin-top: 6rem;
+  scroll-margin-top: 1rem;
 }
 .home-project {
   border-top: 1px solid var(--line);
