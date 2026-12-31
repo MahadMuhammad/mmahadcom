@@ -216,12 +216,14 @@ h3 {
   font-weight: 400;
 }
 
-:is(.page--open-source, .page--teaching, .page--volunteering, .page--education, .page--contact) .site-main a:not(.link-pill) {
+:is(.page--open-source, .page--teaching, .page--volunteering, .page--education, .page--contact) .site-main a:not(.link-pill, .newsletter-subscribe) {
   color: var(--link);
   text-decoration-color: color-mix(in srgb, var(--link) 64%, transparent);
 }
 
-:is(.page--open-source, .page--teaching, .page--volunteering, .page--education, .page--contact) .site-main a:not(.link-pill):hover {
+:is(.page--open-source, .page--teaching, .page--volunteering, .page--education, .page--contact)
+  .site-main
+  a:not(.link-pill, .newsletter-subscribe):hover {
   color: var(--link-hover);
   text-decoration-color: currentcolor;
 }

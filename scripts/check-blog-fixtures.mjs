@@ -89,7 +89,7 @@ try {
   for (const theme of themes)
     run("scripts/check-accessibility.mjs", [
       "--routes",
-      "/,/blog/,/blog/qa-blog-reader/,/blog/qa-blog-tagless/,/notes/,/notes/courses/,/notes/topics/,/notes/tags/,/notes/qa-authoring/,/notes/qa-notes-toc/,/notes/qa-grouped/",
+      "/,/contact/,/blog/,/blog/qa-blog-reader/,/blog/qa-blog-tagless/,/notes/,/notes/courses/,/notes/topics/,/notes/tags/,/notes/qa-authoring/,/notes/qa-notes-toc/,/notes/qa-grouped/",
       "--theme",
       theme,
       ...(options.screenshots ? ["--screenshots"] : []),

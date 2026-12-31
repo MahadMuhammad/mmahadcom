@@ -59,7 +59,7 @@ const contentSecurityPolicy = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   `frame-src ${frameSources.size > 0 ? [...frameSources].toSorted().join(" ") : "'none'"}`,
-  "form-action 'self' https://mmahad.substack.com",
+  "form-action 'self'",
   "img-src 'self' data:",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",

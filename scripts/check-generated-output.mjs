@@ -301,7 +301,7 @@ for (const [relativePath, expected] of [
   await assertOpenGraphMetadata(relativePath, expected);
 }
 
-// The email field must ship in HTML, without depending on a provider frame or scripts.
+// Keep reader email addresses out of URLs. Only Substack collects newsletter signups.
 const signupPages = new Set(["index.html", "contact/index.html"]);
 const expectedFrameSources = new Set();
 for (const file of (await listFiles(outputDirectory)).filter((file) => file.endsWith(".html"))) {
@@ -321,34 +321,28 @@ for (const file of (await listFiles(outputDirectory)).filter((file) => file.ends
     assert.ok(frame.title, `${relativePath}: embedded slides need an accessible title.`);
     expectedFrameSources.add(`${frameUrl.origin}${frameUrl.pathname}`);
   }
-  const forms = elements.filter((element) => element.tag === "form" && element.action?.includes("substack.com"));
-  assert.equal(forms.length, signupPages.has(relativePath) ? 1 : 0, `${relativePath}: unexpected newsletter placement.`);
+  const widgets = elements.filter((element) => element.class?.split(/\s+/).includes("newsletter-subscribe"));
+  assert.equal(widgets.length, signupPages.has(relativePath) ? 1 : 0, `${relativePath}: unexpected newsletter placement.`);
+  for (const link of widgets) {
+    assert.equal(link.tag, "a");
+    assert.equal(link.href, "https://mmahad.substack.com/subscribe");
+  }
   assert.ok(
-    !elements.some((element) => element.tag === "iframe" && element.src?.includes("substack.com")),
-    `${relativePath}: signup must not depend on an iframe.`
+    !elements.some((element) => element.action?.includes("substack.com") || element.src?.includes("substack.com")),
+    `${relativePath}: use a direct link to Substack.`
   );
-  for (const form of forms) {
-    assert.equal(form.action, "https://mmahad.substack.com/subscribe");
-    assert.equal(form.method, "get");
-    const email = elements.find((element) => element.tag === "input" && element.name === "email");
-    assert.equal(email?.type, "email");
-    assert.equal(email.required, "");
-    assert.equal(email.autocomplete, "email");
+  if (relativePath === "contact/index.html") {
     assert.ok(
-      elements.some((element) => element.tag === "label" && element.for === email.id),
-      `${relativePath}: email needs a visible label.`
+      elements.some((element) => element.href === "mailto:mahad@mmahad.com"),
+      "Retain the direct email link."
     );
-    assert.ok(
-      elements.some((element) => element.id === form["aria-describedby"]),
-      `${relativePath}: describe the Substack confirmation step.`
-    );
-    assert.ok(html.includes('href="https://mmahad.substack.com/subscribe"'), `${relativePath}: retain a direct Substack link.`);
+    assert.ok(!elements.some((element) => element.tag === "form"), "Contact uses a direct email link only.");
   }
 }
 const generatedHeaders = await readFile(path.join(outputDirectory, "_headers"), "utf8");
 const expectedFramePolicy = `frame-src ${expectedFrameSources.size > 0 ? [...expectedFrameSources].toSorted().join(" ") : "'none'"};`;
 assert.ok(generatedHeaders.includes(expectedFramePolicy), "Only the published presentations used by the site may be embedded.");
-assert.ok(generatedHeaders.includes("form-action 'self' https://mmahad.substack.com;"), "Only the selected publication may receive the signup form.");
+assert.ok(generatedHeaders.includes("form-action 'self';"), "Only local form submissions are allowed.");
 assert.ok(generatedHeaders.includes("connect-src 'self';"), "Signup must not require client-side API access.");
 
 await assertFaviconMetadata();
