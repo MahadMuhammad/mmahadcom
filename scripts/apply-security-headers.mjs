@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertNoInlineEventHandlers } from "./html-validation.mjs";
@@ -16,6 +16,11 @@ async function collectHtmlFiles(directory) {
       const entryPath = path.join(directory, entry.name);
 
       if (entry.isDirectory()) return collectHtmlFiles(entryPath);
+      // Astro copies Finder metadata from public/. Strip only the generated copy.
+      if (entry.isFile() && entry.name === ".DS_Store") {
+        await unlink(entryPath);
+        return [];
+      }
       return entry.isFile() && entry.name.endsWith(".html") ? [entryPath] : [];
     })
   );
